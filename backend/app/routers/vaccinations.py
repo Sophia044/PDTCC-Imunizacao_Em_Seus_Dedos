@@ -4,6 +4,8 @@
 # (app/(professional)/register-vaccine.tsx).
 # ============================================================
 
+import datetime as dt
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
@@ -106,6 +108,24 @@ def register_vaccination(
     )
     for appt in pending_appointments:
         appt.status = "done"
+
+    # ----------------------------------------------------------------
+    # Campanhas: se existe campanha ativa (e dentro do prazo) NESTA
+    # unidade para esta vacina, soma +1 na meta aplicada.
+    # O UPDATE é feito no banco (applied = applied + 1) para não perder
+    # contagem se dois profissionais registrarem ao mesmo tempo.
+    # Fica na mesma transação do registro da dose: se algo falhar,
+    # nenhum dos dois é gravado.
+    # ----------------------------------------------------------------
+    db.query(models.Campaign).filter(
+        models.Campaign.health_unit_id == health_unit.id,
+        models.Campaign.vaccine_id == vaccine.id,
+        models.Campaign.active.is_(True),
+        models.Campaign.deadline >= dt.date.today(),
+    ).update(
+        {models.Campaign.applied: models.Campaign.applied + 1},
+        synchronize_session=False,
+    )
 
     db.commit()
     db.refresh(record)

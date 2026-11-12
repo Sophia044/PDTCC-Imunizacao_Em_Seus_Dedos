@@ -17,6 +17,10 @@
 # nunca via os pacientes que a recepção colocava na fila.
 # Campanhas e estoque foram movidos junto, para o dashboard da
 # profissional continuar mostrando esses dados corretamente.
+#
+# CAMPANHAS: cada campanha agora está vinculada a uma vacina
+# (campaigns.vaccine_id). Ao registrar essa vacina na unidade
+# da campanha, a meta aplicada aumenta em 1 automaticamente.
 # ============================================================
 
 import datetime as dt
@@ -218,13 +222,18 @@ add_appointment(mariana, "Tríplice Viral (SCR)", yesterday, dt.time(11, 0), "do
 # ------------------------------------------------------------
 # 7) Campanhas e estoque (agora na UBS Central, mesma unidade
 #    da profissional Fernanda e da recepção/triagem)
+#
+#    Cada campanha tem vaccine_id: registrar essa vacina na
+#    UBS Central (dentro do prazo) soma +1 em "applied".
 # ------------------------------------------------------------
 db.add(models.Campaign(
-    health_unit_id=ubs_central.id, name="Campanha de Influenza 2026", target="Idosos acima de 60 anos",
+    health_unit_id=ubs_central.id, vaccine_id=vaccines["Influenza"].id,
+    name="Campanha de Influenza 2026", target="Idosos acima de 60 anos",
     deadline=today + dt.timedelta(days=45), applied=312, goal=500,
 ))
 db.add(models.Campaign(
-    health_unit_id=ubs_central.id, name="Vacinação contra Dengue", target="População de 10 a 59 anos",
+    health_unit_id=ubs_central.id, vaccine_id=vaccines["Dengue (Qdenga)"].id,
+    name="Vacinação contra Dengue", target="População de 10 a 59 anos",
     deadline=today + dt.timedelta(days=75), applied=78, goal=300,
 ))
 

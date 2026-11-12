@@ -81,7 +81,7 @@ export default function LoginUnitScreen() {
         <Animated.View entering={FadeInDown.delay(240).duration(550)} style={styles.infoBox}>
           <Ionicons name="shield-checkmark-outline" size={18} color={Colors.PROFESSIONAL} />
           <Text style={styles.infoText}>
-            Use credenciais vinculadas à UBS ou posto de saúde. No backend, o CNES identifica a unidade.
+            Use credenciais vinculadas à UBS ou posto de saúde.
           </Text>
         </Animated.View>
 

@@ -1,11 +1,6 @@
 -- ============================================================
 -- VacinApp - Esqueleto inicial do banco de dados MySQL
 -- Projeto: Imunizacao em Seus Dedos
---
--- CRIPTOGRAFIA: colunas marcadas com [CRIPTOGRAFADO] guardam o
--- texto cifrado pelo backend (Fernet, ver app/crypto.py), por isso
--- sao TEXT. Buscas exatas por CPF/CNS usam cpf_hash / sus_hash
--- (HMAC-SHA256 em hexadecimal, 64 caracteres).
 -- ============================================================
 
 CREATE DATABASE IF NOT EXISTS vacinapp
@@ -56,23 +51,21 @@ CREATE TABLE users (
 CREATE TABLE patients (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id BIGINT UNSIGNED NOT NULL,
-  cpf TEXT NOT NULL,                       -- [CRIPTOGRAFADO]
-  cpf_hash CHAR(64) NOT NULL,              -- HMAC-SHA256 do CPF (busca/unicidade)
-  birth_date TEXT NOT NULL,                -- [CRIPTOGRAFADO] (data ISO cifrada)
-  phone TEXT NULL,                         -- [CRIPTOGRAFADO]
+  cpf CHAR(11) NOT NULL,
+  birth_date DATE NOT NULL,
+  phone VARCHAR(20) NULL,
   network_type ENUM('public', 'private') NOT NULL,
-  sus_number TEXT NULL,                    -- [CRIPTOGRAFADO]
-  sus_hash CHAR(64) NULL,                  -- HMAC-SHA256 do CNS (busca/unicidade)
+  sus_number CHAR(15) NULL,
   health_plan VARCHAR(120) NULL,
-  health_plan_card TEXT NULL,              -- [CRIPTOGRAFADO]
-  blood_type TEXT NULL,                    -- [CRIPTOGRAFADO]
-  allergies TEXT NULL,                     -- [CRIPTOGRAFADO]
+  health_plan_card VARCHAR(80) NULL,
+  blood_type VARCHAR(3) NULL,
+  allergies TEXT NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_patients_user_id (user_id),
-  UNIQUE KEY uq_patients_cpf_network (cpf_hash, network_type),
-  UNIQUE KEY uq_patients_sus_hash (sus_hash),
+  UNIQUE KEY uq_patients_cpf_network (cpf, network_type),
+  UNIQUE KEY uq_patients_sus_number (sus_number),
   KEY idx_patients_network_type (network_type),
   CONSTRAINT fk_patients_user
     FOREIGN KEY (user_id) REFERENCES users (id)
@@ -92,7 +85,7 @@ CREATE TABLE patients (
 CREATE TABLE professionals (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id BIGINT UNSIGNED NOT NULL,
-  cpf TEXT NULL,                           -- [CRIPTOGRAFADO]
+  cpf CHAR(11) NULL,
   council_type ENUM('CRM', 'COREN', 'OTHER') NOT NULL,
   professional_registry VARCHAR(40) NOT NULL,
   specialty VARCHAR(120) NULL,
@@ -206,8 +199,7 @@ CREATE TABLE vaccination_records (
   manufacturer VARCHAR(120) NULL,
   lot VARCHAR(80) NULL,
   application_date DATE NOT NULL,
-  next_dose_date DATE NULL,
-  notes TEXT NULL,                         -- [CRIPTOGRAFADO]
+  notes TEXT NULL,
   network_type ENUM('public', 'private') NOT NULL,
   status ENUM('valid', 'cancelled', 'corrected') NOT NULL DEFAULT 'valid',
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -243,7 +235,7 @@ CREATE TABLE appointments (
   appointment_date DATE NOT NULL,
   appointment_time TIME NOT NULL,
   status ENUM('scheduled', 'done', 'missed', 'cancelled') NOT NULL DEFAULT 'scheduled',
-  notes TEXT NULL,                         -- [CRIPTOGRAFADO]
+  notes TEXT NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
@@ -289,10 +281,17 @@ CREATE TABLE public_queue (
 
 -- ------------------------------------------------------------
 -- Campanhas vacinais ativas de uma unidade.
+-- Acrescentada durante a integracao com o backend: a tela da
+-- home do profissional ja previa este dado (card de campanha).
+--
+-- vaccine_id: vacina que conta para a meta da campanha. A cada
+-- vacinacao registrada dessa vacina na unidade (dentro do
+-- prazo), applied aumenta em 1. NULL = sem vinculo.
 -- ------------------------------------------------------------
 CREATE TABLE campaigns (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   health_unit_id BIGINT UNSIGNED NOT NULL,
+  vaccine_id BIGINT UNSIGNED NULL,
   name VARCHAR(180) NOT NULL,
   target VARCHAR(180) NOT NULL,
   deadline DATE NOT NULL,
@@ -302,13 +301,19 @@ CREATE TABLE campaigns (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_campaigns_health_unit (health_unit_id),
+  KEY idx_campaigns_vaccine (vaccine_id),
   CONSTRAINT fk_campaigns_health_unit
     FOREIGN KEY (health_unit_id) REFERENCES health_units (id)
-    ON DELETE CASCADE
+    ON DELETE CASCADE,
+  CONSTRAINT fk_campaigns_vaccine
+    FOREIGN KEY (vaccine_id) REFERENCES vaccines (id)
+    ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 -- ------------------------------------------------------------
 -- Estoque de vacinas de uma unidade.
+-- Acrescentada durante a integracao com o backend: usada no
+-- alerta de estoque baixo na home do profissional.
 -- ------------------------------------------------------------
 CREATE TABLE stock_items (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
