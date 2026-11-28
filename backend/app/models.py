@@ -18,8 +18,9 @@ from sqlalchemy import (
     Boolean, CheckConstraint, Date, DateTime, Enum, ForeignKey,
     Integer, Numeric, String, Text, UniqueConstraint, func,
 )
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
+from app.crypto import EncryptedDate, EncryptedString, blind_index
 from app.database import Base
 
 
@@ -48,7 +49,9 @@ class User(Base):
 class Patient(Base):
     __tablename__ = "patients"
     __table_args__ = (
-        UniqueConstraint("cpf", "network_type", name="uq_patients_cpf_network"),
+        # cpf é criptografado (valor muda a cada gravação), então a
+        # unicidade é garantida pelo índice HMAC (cpf_hash).
+        UniqueConstraint("cpf_hash", "network_type", name="uq_patients_cpf_network"),
         CheckConstraint(
             "(network_type = 'public' AND sus_number IS NOT NULL) OR "
             "(network_type = 'private' AND health_plan IS NOT NULL AND health_plan_card IS NOT NULL)",
@@ -58,15 +61,20 @@ class Patient(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True)
-    cpf: Mapped[str] = mapped_column(String(11), nullable=False)
-    birth_date: Mapped[dt.date] = mapped_column(Date, nullable=False)
-    phone: Mapped[str | None] = mapped_column(String(20))
+
+    # Campos sensíveis: criptografados de forma transparente
+    cpf: Mapped[str] = mapped_column(EncryptedString, nullable=False)
+    cpf_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    birth_date: Mapped[dt.date] = mapped_column(EncryptedDate, nullable=False)
+    phone: Mapped[str | None] = mapped_column(EncryptedString)
+    sus_number: Mapped[str | None] = mapped_column(EncryptedString)
+    sus_hash: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
+    blood_type: Mapped[str | None] = mapped_column(EncryptedString)
+    allergies: Mapped[str | None] = mapped_column(EncryptedString)  # lista separada por vírgula
+
     network_type: Mapped[str] = mapped_column(Enum("public", "private", name="patient_network_type"), nullable=False)
-    sus_number: Mapped[str | None] = mapped_column(String(15), unique=True)
     health_plan: Mapped[str | None] = mapped_column(String(120))
     health_plan_card: Mapped[str | None] = mapped_column(String(80))
-    blood_type: Mapped[str | None] = mapped_column(String(3))
-    allergies: Mapped[str | None] = mapped_column(Text)  # lista separada por vírgula
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
 
@@ -74,6 +82,18 @@ class Patient(Base):
     vaccination_records: Mapped[list["VaccinationRecord"]] = relationship(back_populates="patient")
     appointments: Mapped[list["Appointment"]] = relationship(back_populates="patient")
     queue_entries: Mapped[list["PublicQueueEntry"]] = relationship(back_populates="patient")
+
+    # Mantém os índices de busca sempre em sincronia com o valor em claro.
+    # Roda também quando o valor é passado no construtor (seed, cadastro).
+    @validates("cpf")
+    def _sync_cpf_hash(self, _key, value):
+        self.cpf_hash = blind_index(value)
+        return value
+
+    @validates("sus_number")
+    def _sync_sus_hash(self, _key, value):
+        self.sus_hash = blind_index(value) if value else None
+        return value
 
 
 # ------------------------------------------------------------

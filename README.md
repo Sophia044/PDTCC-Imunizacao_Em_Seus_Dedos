@@ -46,6 +46,7 @@ Muitas pessoas não sabem quais vacinas já tomaram, quando tomar a próxima dos
 - **Banco de Dados & ORM:** [SQLAlchemy](https://www.sqlalchemy.org/) (SQLite para desenvolvimento / MySQL pronto para produção)
 - **Validação:** [Pydantic v2](https://docs.pydantic.dev/) + [Pydantic Settings](https://docs.pydantic.dev/latest/concepts/pydantic_settings/)
 - **Autenticação:** [python-jose](https://github.com/mpdavis/python-jose) (JWT) e [bcrypt](https://pypi.org/project/bcrypt/)
+- **Criptografia de Dados Sensíveis:** [cryptography](https://cryptography.io/) (Fernet / AES-128-CBC + HMAC-SHA256) e HMAC-SHA256 para índices de busca
 - **Cliente HTTP Assíncrono:** [httpx](https://www.python-httpx.org/) (comunicação de alta performance com a IA)
 
 ### 🧠 Inteligência Artificial (Local, Privativa & RAG)
@@ -72,21 +73,14 @@ PDTCC-Imunizacao_Em_Seus_Dedos/
 │   │   ├── models.py                  # Modelos relacionais (Usuários, Vacinas, Doses, etc.)
 │   │   ├── schemas.py                 # Schemas Pydantic (validação de entrada/saída)
 │   │   ├── security.py                # Hash de senhas (bcrypt) e geração de tokens JWT
+│   │   ├── crypto.py                  # 🔐 Criptografia de campos sensíveis (Fernet) e blind index (HMAC)
 │   │   ├── deps.py                    # Dependências de injeção e controle de acesso
 │   │   └── routers/                   # Rotas organizadas por módulo
-│   │       ├── auth.py                # Login e cadastro (Paciente, Profissional, Unidade)
-│   │       ├── ai_assistant.py        # 🤖 Assistente Virtual com IA (Proxy Ollama + System Prompt)
-│   │       ├── patients.py            # Consulta e histórico de pacientes
-│   │       ├── professionals.py       # Perfil e ações do profissional
-│   │       ├── vaccines.py            # Catálogo oficial de vacinas do SUS/Privado
-│   │       ├── vaccinations.py        # Registro e validação de vacinas aplicadas
-│   │       ├── appointments.py        # Agendamento de doses
-│   │       ├── health_units.py        # Localização de UBSs e postos
-│   │       ├── campaigns.py           # Campanhas ativas de vacinação
-│   │       ├── queue.py               # Triagem e fila em tempo real
-│   │       └── stock.py               # Controle de lotes e estoque
+│   │       └── ...                    # (auth, ai_assistant, patients, etc.)
 │   ├── database/
 │   │   └── schema.sql                 # DDL do banco para migração MySQL
+│   ├── generate_keys.py               # 🔐 Gera as chaves de criptografia (ENCRYPTION_KEYS e HASH_KEY)
+│   ├── test_encryption.py             # 🔐 Teste automatizado que comprova a criptografia no banco
 │   ├── seed.py                        # Script para popular dados de teste realistas
 │   ├── requirements.txt               # Dependências Python
 │   └── .env.example                   # Exemplo de variáveis de ambiente
@@ -167,6 +161,41 @@ Authorization: Bearer <SEU_TOKEN_JWT>
 
 ---
 
+## 🔐 Criptografia de Dados Sensíveis
+
+O VacinApp protege os dados pessoais dos pacientes **em repouso** (no banco de dados), em conformidade com os princípios da LGPD. Mesmo que o arquivo do banco (`vacinapp.db`) vaze, os dados sensíveis não podem ser lidos sem as chaves.
+
+### O que é criptografado
+Na tabela `patients`: **CPF, data de nascimento, telefone, CNS (nº do SUS), tipo sanguíneo e alergias**.
+As senhas não são criptografadas, e sim armazenadas como hash **bcrypt** (irreversível).
+
+### Como funciona
+1. **Criptografia transparente (`EncryptedString` / `EncryptedDate`):** tipos de coluna do SQLAlchemy criptografam o valor antes de gravar e descriptografam ao ler. O restante do código (rotas, schemas, telas) continua trabalhando com o valor normal.
+2. **Algoritmo:** Fernet (AES-128-CBC + HMAC-SHA256), da biblioteca `cryptography`. Os valores gravados começam com o prefixo `enc:v1:`.
+3. **Blind index (busca em campo criptografado):** como o Fernet gera um texto diferente a cada gravação, não dá para fazer `WHERE cpf = ...`. Por isso o sistema guarda também `cpf_hash` e `sus_hash`: um **HMAC-SHA256** do valor (só dígitos), com chave secreta separada. Ele não é reversível e permite o login por CPF, a busca por CNS e a garantia de unicidade.
+4. **Buscas parciais** (profissional buscando por parte do CPF/CNS) são feitas em Python, depois que o SQLAlchemy descriptografa os registros. Para o porte do projeto isso é adequado.
+5. **Rotação de chaves:** `ENCRYPTION_KEYS` aceita várias chaves separadas por vírgula. A primeira criptografa e todas descriptografam. Para rotacionar, coloque a chave nova na frente: `ENCRYPTION_KEYS=chave_nova,chave_antiga`.
+
+### Configuração (uma vez por clone do projeto)
+As chaves ficam no `backend/.env` (que **não** é versionado). Para gerá-las:
+
+```powershell
+cd backend
+python generate_keys.py --write
+```
+
+O comando preenche `ENCRYPTION_KEYS` e `HASH_KEY` no `.env`. Se o `.env` já tiver chaves, o script **não sobrescreve nada** (isso tornaria os dados já criptografados ilegíveis).
+
+> ⚠️ **Guarde as chaves em local seguro e nunca as envie ao Git.** Sem elas, os dados criptografados não podem ser recuperados. Se trocar as chaves em um banco já populado, rode `python seed.py` de novo (em desenvolvimento) para recriar os dados.
+
+### Como comprovar que está funcionando
+```powershell
+python test_encryption.py
+```
+O script cria um paciente de teste e verifica que: (1) o valor gravado no banco **não** é o texto original, (2) o ORM devolve o valor descriptografado corretamente, (3) a busca por CPF/CNS via blind index funciona e (4) o CPF em texto puro não aparece dentro do arquivo `.db`. Ao final, o registro de teste é removido.
+
+---
+
 ## ⚙️ Pré-requisitos para Execução
 
 Antes de iniciar, garanta que seu computador possui os seguintes softwares instalados:
@@ -239,12 +268,24 @@ Antes de iniciar, garanta que seu computador possui os seguintes softwares insta
    ```
    *As configurações padrão já estão prontas para desenvolvimento local (SQLite + Ollama localhost).*
 
-5. Popule o banco com dados de demonstração (pacientes, vacinas e profissionais):
+5. **Gere as chaves de criptografia** (obrigatório, **uma única vez por clone** do projeto):
+   ```powershell
+   python generate_keys.py --write
+   ```
+   *Isso preenche `ENCRYPTION_KEYS` e `HASH_KEY` no `.env`. Não precisa repetir ao abrir o projeto novamente, e o script nunca sobrescreve chaves existentes. Veja a seção [Criptografia de Dados Sensíveis](#-criptografia-de-dados-sensíveis).*
+
+6. Popule o banco com dados de demonstração (pacientes, vacinas e profissionais):
    ```powershell
    python seed.py
    ```
+   *(Rode sempre depois do passo 5: o seed grava CPF e CNS já criptografados.)*
 
-6. Inicie o servidor FastAPI:
+7. *(Opcional)* Confirme que a criptografia está funcionando:
+   ```powershell
+   python test_encryption.py
+   ```
+
+8. Inicie o servidor FastAPI:
    ```powershell
    uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
    ```
@@ -330,6 +371,17 @@ O comando `python seed.py` cadastra contas prontas para teste da banca e desenvo
 cd VacinApp
 npx expo start --clear
 ```
+
+### 5. "ENCRYPTION_KEYS não configurada" / "HASH_KEY não configurada" (erro 500 no login)
+- **Causa:** as chaves de criptografia não foram geradas neste clone (o `.env` não é versionado).
+- **Solução:** na pasta `backend`, rode `python generate_keys.py --write`, depois `python seed.py` e **reinicie o uvicorn** (o `--reload` não observa mudanças no `.env`).
+
+### 6. "Falha ao descriptografar: ENCRYPTION_KEYS diferente da usada para gravar os dados"
+- **Causa:** o `.env` tem chaves diferentes das usadas quando o banco foi populado (ou as chaves foram perdidas).
+- **Solução (desenvolvimento):** rode `python seed.py` para apagar e recriar o banco com as chaves atuais.
+
+### 7. "O app mostra 'Sem conexão', mas o /docs abre"
+- Se o navegador mostrar status **500** na aba Network, o erro está no backend. O app exibe "Sem conexão" porque respostas de erro 500 sem CORS são bloqueadas pelo navegador. Veja o traceback no terminal do uvicorn.
 
 **Erro `Cannot find module 'expo/node_modules/babel-preset-expo'`**
 → Abra `VacinApp/babel.config.js` e certifique-se que o preset está assim:

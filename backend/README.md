@@ -43,9 +43,15 @@ pip install -r requirements.txt
 ```powershell
 copy .env.example .env
 ```
-> Não precisa editar nada no `.env` — o padrão já usa SQLite (banco de
-> arquivo único, zero configuração).
+> Não precisa editar o `.env` manualmente — as chaves são geradas pelo comando acima.
  
+**Gerar as chaves de criptografia** (uma única vez por clone do projeto):
+```powershell
+python generate_keys.py --write
+```
+> Isso preenche `ENCRYPTION_KEYS` e `HASH_KEY` no `.env`. O script nunca
+> sobrescreve chaves existentes. Sem elas, o login e o cadastro retornam erro 500.
+
 **Criar o banco e popular com dados de teste:**
 ```powershell
 python seed.py
@@ -109,6 +115,7 @@ backend/
 │   ├── deps.py              # "quem pode acessar essa rota" (paciente/profissional/unidade)
 │   ├── utils.py              # datas, cálculo de idade, montagem do histórico vacinal
 │   ├── main.py                 # monta a aplicação e registra as rotas
+│   ├── crypto.py            # 🔐 criptografia de campos (Fernet) + blind index (HMAC)
 │   └── routers/
 │       ├── auth.py             # login e cadastro (paciente, profissional, unidade)
 │       ├── ai_assistant.py     # 🤖 assistente virtual com IA (proxy Ollama + system prompt)
@@ -125,6 +132,8 @@ backend/
 │   └── schema.sql        # DDL de referência para MySQL
 ├── seed.py                # dados de demonstração
 ├── requirements.txt
+├── generate_keys.py         # gera ENCRYPTION_KEYS e HASH_KEY
+├── test_encryption.py       # teste que comprova a criptografia no banco
 └── .env.example
 ```
 
@@ -215,6 +224,14 @@ A atualização dos documentos é **100% manual**, conferindo controle total aos
     corresponde a uma unidade ativa cadastrada em `health_units` — nunca
     aceita texto arbitrário — então o registro só é possível com uma
     unidade de saúde válida.
+- **Criptografia de dados sensíveis** — CPF, data de nascimento, telefone,
+  CNS, tipo sanguíneo e alergias do paciente são criptografados no banco
+  (Fernet) de forma transparente via `EncryptedString`/`EncryptedDate`
+  (`app/crypto.py`). Como o texto cifrado muda a cada gravação, buscas e
+  unicidade de CPF/CNS usam índices HMAC (`cpf_hash`, `sus_hash`),
+  mantidos automaticamente em `models.py` por `@validates`. Buscas parciais
+  por CPF/CNS são feitas em Python após descriptografar. As chaves ficam
+  no `.env` (nunca versionado); perdê-las torna os dados irrecuperáveis.
 
 ## Rotas principais
 
