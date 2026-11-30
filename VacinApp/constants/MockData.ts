@@ -286,8 +286,8 @@ export const mockProfessionalPrivate: ProfessionalUser = {
 
 // Helper para gerar datas ISO relativas (para testes de calendário)
 const getIsoDate = (offsetDays: number = 0) => {
-  const d = new Date();
-  d.setDate(d.getDate() + offsetDays);
+  const d = new Date(Date.now() - 3 * 60 * 60 * 1000); // agora em Brasília
+  d.setUTCDate(d.getUTCDate() + offsetDays);
   return d.toISOString().split('T')[0];
 };
 

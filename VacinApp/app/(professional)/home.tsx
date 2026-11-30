@@ -34,6 +34,8 @@ import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../constants/Colors';
 
+import { todayIsoBR } from '../../utils/date';
+
 // ── Tipos ─────────────────────────────────────────────────
 import type { AppointmentItem, Campaign, StockItem } from '../../constants/MockData';
 
@@ -79,7 +81,7 @@ export default function ProfessionalHome() {
         listCampaigns().then(c => { if (active) setCampaigns(c); }).catch(() => {});
         listStock().then(s => { if (active) setStock(s); }).catch(() => {});
       } else {
-        const todayStr = new Date().toISOString().split('T')[0];
+        const todayStr = todayIsoBR();
         listAppointments(todayStr).then(a => { if (active) setTodayAppointments(a); }).catch(() => {});
       }
 

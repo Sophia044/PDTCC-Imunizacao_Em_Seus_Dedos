@@ -25,6 +25,8 @@ import { Vaccine } from '../constants/MockData';
 // --- Componente interno: badge de status ---
 import { StatusBadge } from './StatusBadge';
 
+import { formatIsoDateBR } from '../utils/date';
+
 // -------------------------------------------------------
 // MAPA DE ÍCONES: Associa cada status ao ícone correspondente
 // -------------------------------------------------------
@@ -48,7 +50,7 @@ interface VaccineCardProps {
 // -------------------------------------------------------
 export function VaccineCard({ vaccine, horizontal = false }: VaccineCardProps) {
   // Formata a data da vacina no padrão brasileiro (ex: "15/01/2024")
-  const date = new Date(vaccine.date).toLocaleDateString('pt-BR');
+  const date = formatIsoDateBR(vaccine.date);
 
   // -------------------------------------------------------
   // MODO HORIZONTAL: Card compacto (largura fixa, usado no scroll lateral)

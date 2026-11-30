@@ -18,7 +18,7 @@ import math
 import re
 
 from app import models, schemas
-
+from app.timeutils import today_br
 
 def only_digits(value: str) -> str:
     return re.sub(r"\D", "", value or "")
@@ -38,7 +38,7 @@ def to_iso_date(value: dt.date) -> str:
 
 
 def calculate_age(birth_date: dt.date, today: dt.date | None = None) -> int:
-    today = today or dt.date.today()
+    today = today or today_br()
     years = today.year - birth_date.year
     if (today.month, today.day) < (birth_date.month, birth_date.day):
         years -= 1
@@ -67,7 +67,7 @@ def build_patient_vaccine_history(patient: models.Patient, today: dt.date | None
     tabela de "calendário vacinal previsto"; agendamentos futuros
     já cumprem esse papel muito bem sem duplicar conceito.
     """
-    today = today or dt.date.today()
+    today = today or today_br()
     items: list[schemas.VaccineOut] = []
 
     for record in patient.vaccination_records:

@@ -22,7 +22,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from app.crypto import EncryptedDate, EncryptedString, blind_index
 from app.database import Base
-
+from app.timeutils import now_br
 
 # ------------------------------------------------------------
 # Usuários base do sistema: pacientes, profissionais e admins.
@@ -286,7 +286,7 @@ class PublicQueueEntry(Base):
     patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), nullable=False)
     health_unit_id: Mapped[int] = mapped_column(ForeignKey("health_units.id", ondelete="CASCADE"), nullable=False)
     reason: Mapped[str] = mapped_column(String(160), nullable=False, default="Vacinacao")
-    arrival_time: Mapped[dt.datetime] = mapped_column(DateTime, server_default=func.now())
+    arrival_time: Mapped[dt.datetime] = mapped_column(DateTime, default=now_br)
     status: Mapped[str] = mapped_column(
         Enum("waiting", "called", "done", "cancelled", name="queue_status"), nullable=False, default="waiting"
     )

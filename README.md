@@ -326,7 +326,7 @@ O comando `python seed.py` cadastra contas prontas para teste da banca e desenvo
 
 | Perfil | Identificador / Login | Detalhes |
 |---|---|---|
-| 🏥 **Paciente SUS** | CPF: `987.654.321-00` | Histórico com vacinas do SUS (COVID-19, Gripe, Febre Amarela). |
+| 🏥 **Paciente SUS** | CPF: `987.654.321-00`<br>Número SUS:`700009876543210` | Histórico com vacinas do SUS (COVID-19, Gripe, Febre Amarela). |
 | 🏥 **Paciente Convênio** | CPF: `123.456.789-00` | Histórico misto (rede pública e particular). |
 | 👩‍⚕️ **Profissional (SUS)** | E-mail: `fernanda.alves@saude.gov.br`<br>Registro: `COREN/SP-123456` | Enfermeira atuante em Unidade Básica de Saúde. |
 | 👨‍⚕️ **Profissional (Privado)** | E-mail: `ricardo.oliveira@vidasaude.com`<br>Registro: `CRM/SP-98765` | Médico em clínica de vacinação privada. |

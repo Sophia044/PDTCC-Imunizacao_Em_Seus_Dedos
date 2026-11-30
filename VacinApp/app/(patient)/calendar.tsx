@@ -41,6 +41,8 @@ import { VaccineStatus } from '../../constants/MockData';
 // --- Sessão do paciente autenticado (histórico já carregado no login) ---
 import { useAuth } from '../../contexts/AuthContext';
 
+import { todayIsoBR } from '../../utils/date';
+
 // -------------------------------------------------------
 // Tipo para o filtro de status das vacinas
 // 'all' inclui todas; os demais filtram por status específico
@@ -59,7 +61,7 @@ const FILTERS: { key: Filter; label: string }[] = [
 ];
 
 // Data de hoje no formato ISO (YYYY-MM-DD) para centralizar o calendário
-const TODAY = new Date().toISOString().split('T')[0];
+const TODAY = todayIsoBR();
 
 // -------------------------------------------------------
 // COMPONENTE PRINCIPAL: Calendário Vacinal
