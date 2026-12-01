@@ -520,27 +520,36 @@ export default function RegisterVaccineScreen() {
     }
   };
 
-  // ── Ao fechar o modal, volta para o perfil do paciente ──
-  const handleSuccessDismiss = async () => {
-    setShowSuccess(false);
-    if (activeQueueId) {
-      try {
-        await removePublicQueuePatient(activeQueueId);
-      } catch {
-        // Se a remoção falhar, a recepção ainda pode removê-lo manualmente depois.
-      }
-      reloadQueue();
-    }
+  // ── Ao fechar o modal: limpa tudo e volta de onde veio ──
+const handleSuccessDismiss = async () => {
+  setShowSuccess(false);
+  const cameWithPatient = !!initialPatientId; // veio do perfil ou da fila
 
-    if (!initialPatientId && network === 'public') {
-      resetForm();
-      setSelectedPatientId(undefined);
-      setActiveQueueId(undefined);
-      return;
+  if (activeQueueId) {
+    try {
+      await removePublicQueuePatient(activeQueueId);
+    } catch {
+      // Se a remoção falhar, a recepção ainda pode removê-lo manualmente depois.
     }
+    reloadQueue();
+  }
 
-    router.back();
-  };
+  // Zera formulário, paciente selecionado e busca
+  resetForm();
+  setSelectedPatientId(undefined);
+  setActiveQueueId(undefined);
+  setPatient(undefined);
+  setSusSearch('');
+  setSusSearchError('');
+
+  // Limpa os parâmetros da rota: sem isso a aba "lembra" do paciente
+  // e o useEffect de initialPatientId o seleciona de novo
+  router.setParams({ patientId: undefined, queueId: undefined });
+
+  // Se chegou por um paciente específico, volta para a tela anterior;
+  // se abriu a aba direto, fica no início de "Registrar"
+  if (cameWithPatient) router.back();
+};
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>

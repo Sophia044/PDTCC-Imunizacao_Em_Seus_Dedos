@@ -6,12 +6,14 @@
 
 import datetime as dt
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app import models, schemas, utils
 from app.database import get_db
 from app.deps import current_professional
+
+from app.timeutils import today_br
 
 router = APIRouter(prefix="/vaccinations", tags=["Vacinações"])
 
@@ -121,7 +123,7 @@ def register_vaccination(
         models.Campaign.health_unit_id == health_unit.id,
         models.Campaign.vaccine_id == vaccine.id,
         models.Campaign.active.is_(True),
-        models.Campaign.deadline >= dt.date.today(),
+        models.Campaign.deadline >= today_br(),
     ).update(
         {models.Campaign.applied: models.Campaign.applied + 1},
         synchronize_session=False,
@@ -151,3 +153,33 @@ def list_vaccinations(
     if patient is None:
         raise HTTPException(404, "Paciente não encontrado.")
     return utils.build_patient_vaccine_history(patient)
+
+@router.get("/mine", response_model=list[schemas.AppliedVaccinationOut])
+def list_my_applied_vaccinations(
+    date: str | None = Query(default=None, description="YYYY-MM-DD"),
+    db: Session = Depends(get_db),
+    professional: models.Professional = Depends(current_professional),
+):
+    """Doses aplicadas pelo profissional autenticado (alimenta o calendário dele)."""
+    q = db.query(models.VaccinationRecord).filter(
+        models.VaccinationRecord.professional_id == professional.id,
+        models.VaccinationRecord.status != "cancelled",
+    )
+    if date:
+        q = q.filter(models.VaccinationRecord.application_date == dt.date.fromisoformat(date))
+    records = q.order_by(models.VaccinationRecord.application_date.desc(), models.VaccinationRecord.id.desc()).all()
+
+    return [
+        schemas.AppliedVaccinationOut(
+            id=str(r.id),
+            date=utils.to_iso_date(r.application_date),
+            patient_id=str(r.patient_id),
+            patient_name=r.patient.user.name,
+            vaccine=r.vaccine.name,
+            dose=r.dose,
+            manufacturer=r.manufacturer,
+            lot=r.lot,
+            health_unit=r.health_unit.name if r.health_unit else None,
+        )
+        for r in records
+    ]

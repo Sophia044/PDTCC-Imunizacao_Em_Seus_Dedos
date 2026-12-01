@@ -197,6 +197,16 @@ class AppointmentOut(CamelModel):
 class AppointmentUpdateRequest(CamelModel):
     status: str  # scheduled | done | missed | cancelled
 
+class AppliedVaccinationOut(CamelModel):
+    id: str
+    date: str  # YYYY-MM-DD (data de aplicação)
+    patient_id: str
+    patient_name: str
+    vaccine: str
+    dose: Optional[str] = None
+    manufacturer: Optional[str] = None
+    lot: Optional[str] = None
+    health_unit: Optional[str] = None
 
 # ------------------------------------------------------------
 # Campanhas e estoque
