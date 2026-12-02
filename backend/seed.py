@@ -193,7 +193,6 @@ fernanda_costa = make_patient(
     allergies="Ovo, Gelatina", blood_type="O+", health_plan="SulAmérica", health_plan_card="000555666",
 )
 add_record(fernanda_costa, "Febre Amarela", "Dose Única", dt.date(2023, 9, 5), clinica_vida, prof_ricardo)
-add_pending(fernanda_costa, "Influenza", today + dt.timedelta(days=5), clinica_vida)
 
 db.flush()
 

@@ -30,6 +30,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '../../constants/Colors';
 import type { PatientProfile, Vaccine } from '../../constants/MockData';
 import { getPatientProfile } from '../../services/api/patients';
+import { formatIsoDateBR } from '../../utils/date';
 
 // ── Configuração visual do status de vacina ───────────────
 const STATUS_CONFIG = {
@@ -50,7 +51,9 @@ function VaccineHistoryItem({ vaccine }: { vaccine: Vaccine }) {
       </View>
       <View style={{ flex: 1 }}>
         <Text style={hist.name}>{vaccine.name}</Text>
-        <Text style={hist.meta}>{vaccine.dose} · {vaccine.date}</Text>
+        <Text style={hist.meta}>
+          {[vaccine.dose, formatIsoDateBR(vaccine.date)].filter(Boolean).join(' · ')}
+        </Text>
         {vaccine.location && <Text style={hist.location}>{vaccine.location}</Text>}
       </View>
       <View style={[hist.badge, { backgroundColor: cfg.color + '15' }]}>

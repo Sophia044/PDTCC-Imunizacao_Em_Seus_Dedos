@@ -79,6 +79,22 @@ def register_vaccination(
     vaccine = _get_or_create_vaccine(db, payload.vaccine)
     health_unit = _resolve_health_unit(db, professional, payload.health_unit_id)
 
+    try:
+        application_date = utils.parse_br_date(payload.date)
+    except ValueError:
+        raise HTTPException(400, "Data de aplicação inválida. Use DD/MM/AAAA.")
+
+    today = today_br()
+    try:
+        one_year_ago = today.replace(year=today.year - 1)
+    except ValueError:  # hoje é 29/02
+        one_year_ago = today.replace(year=today.year - 1, day=28)
+
+    if application_date > today:
+        raise HTTPException(400, "Não é possível registrar vacinação com data futura.")
+    if application_date < one_year_ago:
+        raise HTTPException(400, "Só é possível registrar vacinações realizadas no último ano.")
+
     record = models.VaccinationRecord(
         patient_id=patient.id,
         vaccine_id=vaccine.id,

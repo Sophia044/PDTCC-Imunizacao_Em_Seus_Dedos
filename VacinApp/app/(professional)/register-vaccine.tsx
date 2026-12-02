@@ -481,12 +481,17 @@ export default function RegisterVaccineScreen() {
       Alert.alert('Data inválida', 'A data informada não existe. Verifique o dia, mês e ano.');
       return;
     }
-    if (year < 1900) {
-      Alert.alert('Data inválida', 'O ano deve ser a partir de 1900.');
-      return;
-    }
     if (applicationDate > today) {
       Alert.alert('Data inválida', 'Não é possível registrar uma vacinação com data futura. Use a data de hoje ou anterior.');
+      return;
+    }
+
+    // Janela máxima: até 1 ano atrás
+    const oneYearAgo = new Date();
+    oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
+    oneYearAgo.setHours(0, 0, 0, 0);
+    if (applicationDate < oneYearAgo) {
+      Alert.alert('Data inválida', 'Só é possível registrar vacinações realizadas no último ano.');
       return;
     }
 
