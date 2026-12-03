@@ -411,3 +411,5 @@ presets: ['babel-preset-expo'],
 - Assistente Virtual com IA Generativa local (Ollama/Qwen).
 
 ---
+
+**Projeto desenvolvido por: Everthon Luiz, Gabriel Alvarez, Gabriel Fernandes, João Pedro Miyazaki, Severino Francisco e Sophia Baia.**
