@@ -411,8 +411,3 @@ presets: ['babel-preset-expo'],
 - Assistente Virtual com IA Generativa local (Ollama/Qwen).
 
 ---
-
-## 👩‍💻 Autoria
-
-Desenvolvido por **Sophia Lorena**  
-*Trabalho de Conclusão de Curso (TCC) — ETEC — 2026*
